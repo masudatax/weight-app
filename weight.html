@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="体重メモ">
+  <title>体重メモ</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    :root {
+      --bg: #f5f5f7;
+      --card: #ffffff;
+      --accent: #007aff;
+      --accent2: #34c759;
+      --text: #1c1c1e;
+      --sub: #8e8e93;
+      --border: #e5e5ea;
+      --danger: #ff3b30;
+      --warn: #ff9f0a;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #000;
+        --card: #1c1c1e;
+        --text: #f2f2f7;
+        --sub: #636366;
+        --border: #38383a;
+      }
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, 'Hiragino Sans', sans-serif;
+      min-height: 100dvh;
+      padding-bottom: env(safe-area-inset-bottom, 20px);
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 20px;
+      padding-top: calc(env(safe-area-inset-top, 0px) + 16px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky; top: 0; z-index: 10;
+    }
+    header h1 { font-size: 18px; font-weight: 700; }
+    .tab-btns { display: flex; gap: 4px; background: var(--border); border-radius: 9px; padding: 2px; }
+    .tab-btn {
+      padding: 5px 14px; border: none; border-radius: 7px;
+      font-size: 13px; font-weight: 600; background: transparent;
+      color: var(--sub); cursor: pointer; transition: all .15s;
+    }
+    .tab-btn.active { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+
+    /* ── Pages ── */
+    main { padding: 20px 16px; }
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--card); border-radius: 16px; padding: 20px;
+      margin-bottom: 16px;
+    }
+    .section-title {
+      font-size: 13px; font-weight: 600; color: var(--sub);
+      text-transform: uppercase; letter-spacing: .05em; margin-bottom: 14px;
+    }
+
+    /* ── Setup screen ── */
+    #page-setup .card { padding: 24px 20px; }
+    .setup-step {
+      display: flex; gap: 14px; align-items: flex-start; margin-bottom: 18px;
+    }
+    .step-num {
+      min-width: 28px; height: 28px; border-radius: 50%;
+      background: var(--accent); color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px; font-weight: 700; flex-shrink: 0;
+    }
+    .step-body { flex: 1; }
+    .step-body h3 { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+    .step-body p { font-size: 13px; color: var(--sub); line-height: 1.5; }
+    .step-body a { color: var(--accent); text-decoration: none; }
+
+    .code-block {
+      background: var(--bg); border-radius: 10px;
+      padding: 12px; margin-top: 8px;
+      font-family: 'Courier New', monospace;
+      font-size: 11px; color: var(--text);
+      max-height: 140px; overflow-y: auto;
+      white-space: pre; line-height: 1.6;
+    }
+    .copy-btn {
+      margin-top: 8px; padding: 8px 16px;
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; font-size: 13px; font-weight: 600;
+      color: var(--accent); cursor: pointer; font-family: inherit;
+    }
+    .copy-btn:active { opacity: .7; }
+
+    .url-input-wrap { margin-top: 8px; }
+    .url-input-wrap input {
+      width: 100%; background: var(--bg);
+      border: 2px solid var(--border); border-radius: 10px;
+      padding: 12px 14px; font-size: 14px; color: var(--text);
+      font-family: inherit; outline: none; transition: border-color .2s;
+    }
+    .url-input-wrap input:focus { border-color: var(--accent); }
+    .connect-btn {
+      width: 100%; margin-top: 10px; padding: 16px;
+      background: var(--accent); color: #fff; border: none;
+      border-radius: 14px; font-size: 17px; font-weight: 700;
+      cursor: pointer; font-family: inherit; transition: opacity .15s;
+    }
+    .connect-btn:active { opacity: .8; }
+
+    /* ── Record page ── */
+    .date-row {
+      display: flex; align-items: center;
+      justify-content: space-between; margin-bottom: 20px;
+    }
+    .date-row label { font-size: 14px; color: var(--sub); font-weight: 500; }
+    .date-row input[type="date"] {
+      background: var(--bg); border: none; border-radius: 8px;
+      padding: 7px 12px; font-size: 15px; color: var(--text);
+      font-family: inherit; color-scheme: light dark;
+    }
+    .weight-input-wrap { position: relative; margin-bottom: 20px; }
+    #weightInput {
+      width: 100%; background: var(--bg); border: 2px solid transparent;
+      border-radius: 12px; padding: 16px 60px 16px 16px;
+      font-size: 42px; font-weight: 700; color: var(--text);
+      font-family: inherit; text-align: right;
+      transition: border-color .2s; outline: none;
+    }
+    #weightInput:focus { border-color: var(--accent); }
+    .weight-unit {
+      position: absolute; right: 16px; top: 50%;
+      transform: translateY(-50%);
+      font-size: 20px; color: var(--sub); font-weight: 600;
+      pointer-events: none;
+    }
+    .save-btn {
+      width: 100%; background: var(--accent); color: #fff;
+      border: none; border-radius: 14px; padding: 18px;
+      font-size: 17px; font-weight: 700; cursor: pointer;
+      transition: opacity .15s, transform .1s; font-family: inherit;
+    }
+    .save-btn:active { opacity: .8; transform: scale(.98); }
+    .save-btn.saved { background: var(--accent2); }
+    .save-btn:disabled { opacity: .5; }
+
+    /* ── Status bar ── */
+    .status-bar {
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px 16px; border-radius: 10px;
+      font-size: 13px; font-weight: 500; margin-bottom: 16px;
+    }
+    .status-bar.ok  { background: rgba(52,199,89,.12); color: #1d7a38; }
+    .status-bar.err { background: rgba(255,59,48,.12);  color: #c0392b; }
+    .status-bar.loading { background: rgba(0,122,255,.1); color: var(--accent); }
+    @media (prefers-color-scheme: dark) {
+      .status-bar.ok  { color: #30d158; }
+      .status-bar.err { color: #ff6961; }
+    }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .status-bar.ok     .status-dot { background: #34c759; }
+    .status-bar.err    .status-dot { background: var(--danger); }
+    .status-bar.loading .status-dot {
+      background: var(--accent);
+      animation: pulse 1s infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+    /* ── Chart ── */
+    .chart-wrap { position: relative; height: 200px; }
+    .no-data { text-align: center; color: var(--sub); font-size: 15px; padding: 40px 0; }
+
+    /* ── History ── */
+    .history-card { background: var(--card); border-radius: 16px; overflow: hidden; margin-bottom: 16px; }
+    .history-card .section-title { padding: 16px 16px 0; }
+    .history-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 16px; border-bottom: 1px solid var(--border);
+    }
+    .history-item:last-child { border-bottom: none; }
+    .history-date { font-size: 15px; color: var(--sub); }
+    .history-weight { font-size: 22px; font-weight: 700; }
+    .history-weight span { font-size: 14px; font-weight: 500; color: var(--sub); }
+    .history-diff { font-size: 13px; font-weight: 600; }
+    .diff-up { color: var(--danger); }
+    .diff-down { color: var(--accent2); }
+    .delete-btn {
+      background: none; border: none; color: var(--danger);
+      font-size: 22px; cursor: pointer; padding: 4px 8px; border-radius: 8px;
+    }
+    .settings-link {
+      text-align: center; padding: 16px;
+      font-size: 13px; color: var(--accent); cursor: pointer;
+    }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed;
+      bottom: calc(env(safe-area-inset-bottom, 20px) + 24px);
+      left: 50%; transform: translateX(-50%) translateY(20px);
+      background: rgba(50,50,55,.92); color: #fff;
+      padding: 12px 22px; border-radius: 22px; font-size: 15px;
+      font-weight: 500; backdrop-filter: blur(10px);
+      opacity: 0; transition: all .25s; pointer-events: none;
+      white-space: nowrap; z-index: 100;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>⚖️ 体重メモ</h1>
+  <div class="tab-btns" id="mainTabs" style="display:none">
+    <button class="tab-btn active" onclick="showPage('record', this)">記録</button>
+    <button class="tab-btn" onclick="showPage('history', this)">履歴</button>
+  </div>
+</header>
+
+<main>
+
+  <!-- ── セットアップ画面 ── -->
+  <div class="page active" id="page-setup">
+    <div class="card">
+      <div class="section-title">初回セットアップ</div>
+      <p style="font-size:14px;color:var(--sub);margin-bottom:20px;line-height:1.6">
+        データをGoogle スプレッドシートに保存します。<br>
+        ブラウザを消去してもデータは消えません。
+      </p>
+
+      <!-- Step 1 -->
+      <div class="setup-step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <h3>Google スプレッドシートを新規作成</h3>
+          <p><a href="https://sheets.new" target="_blank">sheets.new</a> を開いて、新しいシートを作成してください。</p>
+        </div>
+      </div>
+
+      <!-- Step 2 -->
+      <div class="setup-step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <h3>Apps Script を開く</h3>
+          <p>メニューの「拡張機能」→「Apps Script」をタップ。</p>
+        </div>
+      </div>
+
+      <!-- Step 3 -->
+      <div class="setup-step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <h3>コードを貼り付けて保存</h3>
+          <p>エディタの中身を全部消して、下のコードを貼り付けて💾保存ボタンを押してください。</p>
+          <div class="code-block" id="gasCodeBlock"></div>
+          <button class="copy-btn" onclick="copyGasCode()">📋 コードをコピー</button>
+        </div>
+      </div>
+
+      <!-- Step 4 -->
+      <div class="setup-step">
+        <div class="step-num">4</div>
+        <div class="step-body">
+          <h3>ウェブアプリとしてデプロイ</h3>
+          <p>
+            「デプロイ」→「新しいデプロイ」→ 種類は「ウェブアプリ」を選択。<br>
+            「次のユーザーとして実行」→ <b>自分</b><br>
+            「アクセスできるユーザー」→ <b>全員</b><br>
+            「デプロイ」をタップして、表示されたURLをコピー。
+          </p>
+        </div>
+      </div>
+
+      <!-- Step 5 -->
+      <div class="setup-step">
+        <div class="step-num">5</div>
+        <div class="step-body">
+          <h3>URLを貼り付けて接続</h3>
+          <div class="url-input-wrap">
+            <input type="url" id="gasUrlInput"
+              placeholder="https://script.google.com/macros/s/..." autocorrect="off" autocapitalize="none">
+          </div>
+          <button class="connect-btn" onclick="connectGas()">接続する</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── 記録ページ ── -->
+  <div class="page" id="page-record">
+
+    <div id="statusBar" class="status-bar loading" style="display:none">
+      <div class="status-dot"></div>
+      <span id="statusMsg">読み込み中...</span>
+    </div>
+
+    <div class="card">
+      <div class="date-row">
+        <label>日付</label>
+        <input type="date" id="dateInput">
+      </div>
+      <div class="weight-input-wrap">
+        <input type="number" id="weightInput" placeholder="0.0"
+          step="0.1" min="20" max="300" inputmode="decimal">
+        <span class="weight-unit">kg</span>
+      </div>
+      <button class="save-btn" id="saveBtn" onclick="saveRecord()">保存する</button>
+    </div>
+
+    <div class="card">
+      <div class="section-title">体重グラフ</div>
+      <div style="display:flex;gap:16px;margin-bottom:12px;font-size:12px;color:var(--sub)">
+        <span style="display:flex;align-items:center;gap:5px">
+          <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:rgba(0,122,255,.5)"></span>毎日の体重
+        </span>
+        <span style="display:flex;align-items:center;gap:5px">
+          <span style="display:inline-block;width:18px;height:3px;background:#ff9f0a;border-radius:2px"></span>近似線
+        </span>
+      </div>
+      <div class="chart-wrap" id="chartWrap">
+        <div class="no-data" id="noDataMsg">データを記録するとグラフが表示されます</div>
+        <canvas id="myChart" style="display:none"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 履歴ページ ── -->
+  <div class="page" id="page-history">
+    <div class="history-card">
+      <div class="section-title">記録履歴</div>
+      <div id="historyList">
+        <div class="no-data" style="padding:30px">まだ記録がありません</div>
+      </div>
+      <div class="settings-link" onclick="resetSetup()">⚙️ 接続設定をリセット</div>
+    </div>
+  </div>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════
+// GASコード（セットアップ画面に表示）
+// ═══════════════════════════════════
+const GAS_CODE = `const SHEET_NAME = 'records';
+
+function formatDate(val) {
+  if (val instanceof Date) {
+    const y = val.getFullYear();
+    const m = String(val.getMonth() + 1).padStart(2, '0');
+    const d = String(val.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + d;
+  }
+  return String(val);
+}
+
+function doGet(e) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(SHEET_NAME);
+  if (!sheet) {
+    sheet = ss.insertSheet(SHEET_NAME);
+    sheet.appendRow(['date', 'weight']);
+    sheet.setFrozenRows(1);
+  }
+  const action = (e.parameter && e.parameter.action) || 'get';
+  const callback = (e.parameter && e.parameter.callback) || null;
+  let result;
+  try {
+    if (action === 'get') {
+      const lastRow = sheet.getLastRow();
+      if (lastRow <= 1) { result = { ok: true, records: [] }; }
+      else {
+        const rows = sheet.getRange(2, 1, lastRow - 1, 2).getValues();
+        const records = rows.filter(r => r[0] !== '').map(r => ({ date: formatDate(r[0]), weight: Number(r[1]) }));
+        result = { ok: true, records };
+      }
+    } else if (action === 'save') {
+      const date = e.parameter.date;
+      const weight = parseFloat(e.parameter.weight);
+      if (!date || isNaN(weight)) { result = { ok: false, error: 'invalid params' }; }
+      else {
+        const lastRow = sheet.getLastRow();
+        let found = false;
+        if (lastRow > 1) {
+          const dates = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+          for (let i = 0; i < dates.length; i++) {
+            if (formatDate(dates[i][0]) === date) { sheet.getRange(i + 2, 2).setValue(weight); found = true; break; }
+          }
+        }
+        if (!found) sheet.appendRow([date, weight]);
+        result = { ok: true };
+      }
+    } else if (action === 'delete') {
+      const date = e.parameter.date;
+      if (!date) { result = { ok: false, error: 'no date' }; }
+      else {
+        const lastRow = sheet.getLastRow();
+        let found = false;
+        if (lastRow > 1) {
+          const dates = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+          for (let i = 0; i < dates.length; i++) {
+            if (formatDate(dates[i][0]) === date) { sheet.deleteRow(i + 2); found = true; break; }
+          }
+        }
+        result = found ? { ok: true } : { ok: false, error: 'not found' };
+      }
+    } else { result = { ok: false, error: 'unknown action' }; }
+  } catch(err) { result = { ok: false, error: err.message }; }
+  const json = JSON.stringify(result);
+  if (callback) return ContentService.createTextOutput(callback + '(' + json + ')').setMimeType(ContentService.MimeType.JAVASCRIPT);
+  return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
+}`;
+
+document.getElementById('gasCodeBlock').textContent = GAS_CODE;
+
+function copyGasCode() {
+  navigator.clipboard.writeText(GAS_CODE).then(() => showToast('コードをコピーしました ✓'));
+}
+
+// ═══════════════════════════════════
+// 設定管理
+// ═══════════════════════════════════
+const GAS_URL_KEY  = 'weight_gas_url_v1';
+const CACHE_KEY    = 'weight_cache_v1';
+
+let gasUrl = localStorage.getItem(GAS_URL_KEY) || '';
+let records = [];  // メモリキャッシュ
+
+// ═══════════════════════════════════
+// 初期化
+// ═══════════════════════════════════
+const pad = n => String(n).padStart(2, '0');
+const today = new Date();
+const todayStr = `${today.getFullYear()}-${pad(today.getMonth()+1)}-${pad(today.getDate())}`;
+
+document.getElementById('dateInput').value = todayStr;
+
+if (gasUrl) {
+  startApp();
+} else {
+  // セットアップ画面のまま
+}
+
+function startApp() {
+  document.getElementById('page-setup').classList.remove('active');
+  document.getElementById('page-record').classList.add('active');
+  document.getElementById('mainTabs').style.display = 'flex';
+  setStatus('loading', '読み込み中...');
+  loadFromSheets();
+  setTimeout(() => document.getElementById('weightInput').focus(), 400);
+}
+
+// ═══════════════════════════════════
+// 接続設定
+// ═══════════════════════════════════
+function connectGas() {
+  const url = document.getElementById('gasUrlInput').value.trim();
+  if (!url.startsWith('https://script.google.com/macros/')) {
+    showToast('URLが正しくありません');
+    return;
+  }
+  gasUrl = url;
+  localStorage.setItem(GAS_URL_KEY, gasUrl);
+  startApp();
+}
+
+function resetSetup() {
+  if (!confirm('接続設定をリセットしますか？\n（スプレッドシートのデータは消えません）')) return;
+  localStorage.removeItem(GAS_URL_KEY);
+  gasUrl = '';
+  records = [];
+  showPage('setup', null);
+  document.getElementById('mainTabs').style.display = 'none';
+  document.getElementById('page-setup').classList.add('active');
+}
+
+// ═══════════════════════════════════
+// Google Sheets API（JSONP方式 - CORS回避）
+// ═══════════════════════════════════
+function callGas(params) {
+  return new Promise((resolve, reject) => {
+    const cbName = 'gasCb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+    const script = document.createElement('script');
+    const qs = new URLSearchParams({ ...params, callback: cbName }).toString();
+    script.src = gasUrl + '?' + qs;
+
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(new Error('タイムアウト（15秒）'));
+    }, 15000);
+
+    function cleanup() {
+      clearTimeout(timer);
+      delete window[cbName];
+      if (script.parentNode) script.parentNode.removeChild(script);
+    }
+
+    window[cbName] = (data) => { cleanup(); resolve(data); };
+    script.onerror  = ()     => { cleanup(); reject(new Error('接続失敗')); };
+
+    document.body.appendChild(script);
+  });
+}
+
+async function loadFromSheets() {
+  try {
+    const json = await callGas({ action: 'get' });
+    if (!json.ok) throw new Error(json.error || 'error');
+    records = (json.records || []).sort((a, b) => a.date.localeCompare(b.date));
+    localStorage.setItem(CACHE_KEY, JSON.stringify(records)); // ローカルキャッシュ更新
+    setStatus('ok', `${records.length}件 · ${fmtDate(todayStr)} 同期済み`);
+    renderChart();
+    renderHistory();
+  } catch (e) {
+    // キャッシュから復元
+    const cached = localStorage.getItem(CACHE_KEY);
+    if (cached) {
+      records = JSON.parse(cached);
+      setStatus('err', 'オフライン（キャッシュを表示中）');
+      renderChart();
+      renderHistory();
+    } else {
+      setStatus('err', '読み込み失敗: ' + e.message);
+    }
+  }
+}
+
+// ═══════════════════════════════════
+// 保存
+// ═══════════════════════════════════
+async function saveRecord() {
+  const date   = document.getElementById('dateInput').value;
+  const weight = parseFloat(document.getElementById('weightInput').value);
+
+  if (!date) { showToast('日付を選択してください'); return; }
+  if (isNaN(weight) || weight < 20 || weight > 300) { showToast('体重を正しく入力してください'); return; }
+
+  const btn = document.getElementById('saveBtn');
+  btn.disabled = true;
+  btn.textContent = '保存中...';
+  setStatus('loading', '保存中...');
+
+  try {
+    const json = await callGas({ action: 'save', date, weight: weight.toFixed(1) });
+    if (!json.ok) throw new Error(json.error);
+
+    // ローカルにも反映
+    const idx = records.findIndex(r => r.date === date);
+    if (idx >= 0) records[idx].weight = weight;
+    else { records.push({ date, weight }); records.sort((a,b) => a.date.localeCompare(b.date)); }
+    localStorage.setItem(CACHE_KEY, JSON.stringify(records));
+
+    setStatus('ok', `保存完了 · ${fmtDate(date)}`);
+    btn.textContent = '✓ 保存済み';
+    btn.classList.add('saved');
+    showToast('保存しました ✓');
+    setTimeout(() => {
+      btn.textContent = '保存する';
+      btn.classList.remove('saved');
+      btn.disabled = false;
+    }, 1500);
+
+    document.getElementById('weightInput').value = '';
+    renderChart();
+    renderHistory();
+  } catch (e) {
+    setStatus('err', '保存失敗: ' + e.message);
+    showToast('保存に失敗しました');
+    btn.textContent = '保存する';
+    btn.disabled = false;
+  }
+}
+
+// ═══════════════════════════════════
+// 削除
+// ═══════════════════════════════════
+async function deleteRecord(date) {
+  if (!confirm(`${fmtDate(date)} の記録を削除しますか？`)) return;
+  setStatus('loading', '削除中...');
+  try {
+    const json = await callGas({ action: 'delete', date });
+    if (!json.ok) throw new Error(json.error);
+    records = records.filter(r => r.date !== date);
+    localStorage.setItem(CACHE_KEY, JSON.stringify(records));
+    setStatus('ok', '削除しました');
+    showToast('削除しました');
+    renderChart();
+    renderHistory();
+  } catch (e) {
+    setStatus('err', '削除失敗: ' + e.message);
+    showToast('削除に失敗しました');
+  }
+}
+
+// ═══════════════════════════════════
+// グラフ描画
+// ═══════════════════════════════════
+
+// 線形回帰（最小二乗法）で近似値を計算
+function linearRegression(weights) {
+  const n = weights.length;
+  if (n < 2) return weights.map(w => w);
+  const sumX  = weights.reduce((s, _, i) => s + i, 0);
+  const sumY  = weights.reduce((s, w) => s + w, 0);
+  const sumXY = weights.reduce((s, w, i) => s + i * w, 0);
+  const sumX2 = weights.reduce((s, _, i) => s + i * i, 0);
+  const m = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX);
+  const b = (sumY - m * sumX) / n;
+  return weights.map((_, i) => +(m * i + b).toFixed(2));
+}
+
+let chartInstance = null;
+function renderChart() {
+  const canvas = document.getElementById('myChart');
+  const noData = document.getElementById('noDataMsg');
+
+  if (records.length === 0) {
+    canvas.style.display = 'none'; noData.style.display = 'block';
+    if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+    return;
+  }
+  canvas.style.display = 'block'; noData.style.display = 'none';
+
+  // 直近2週間（14日間）のレコードだけ表示
+  const lastDate = new Date(records[records.length - 1].date + 'T00:00:00');
+  const cutoff = new Date(lastDate);
+  cutoff.setDate(cutoff.getDate() - 13);
+  let shown = records.filter(r => new Date(r.date + 'T00:00:00') >= cutoff);
+  if (shown.length < 2) shown = records.slice(-14); // 少なすぎる場合は最大14件
+
+  const labels    = shown.map(r => fmtDate(r.date));
+  const dailyData = shown.map(r => r.weight);
+  const trendData = linearRegression(dailyData);
+
+  const isDark    = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const gridColor = isDark ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.07)';
+  const textColor = '#8e8e93';
+  const tipBg     = isDark ? '#2c2c2e' : '#fff';
+  const tipFg     = isDark ? '#f2f2f7' : '#1c1c1e';
+
+  if (chartInstance) chartInstance.destroy();
+  chartInstance = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          // 毎日の体重（点＋細線）
+          label: '毎日の体重',
+          data: dailyData,
+          borderColor: 'rgba(0,122,255,.3)',
+          backgroundColor: 'transparent',
+          borderWidth: 1.5,
+          pointBackgroundColor: '#007aff',
+          pointRadius: 4,
+          pointHoverRadius: 7,
+          tension: 0,
+          fill: false,
+          order: 2,
+        },
+        {
+          // 近似線（線形回帰）
+          label: '近似線',
+          data: trendData,
+          borderColor: '#ff9f0a',
+          backgroundColor: 'rgba(255,159,10,.08)',
+          borderWidth: 2.5,
+          pointRadius: 0,
+          pointHoverRadius: 0,
+          tension: 0,
+          fill: true,
+          order: 1,
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            title: items => items[0].label,
+            label: ctx => {
+              const name = ctx.datasetIndex === 0 ? '体重' : '近似値';
+              return `${name}: ${ctx.parsed.y.toFixed(1)} kg`;
+            }
+          },
+          backgroundColor: tipBg,
+          titleColor: tipFg,
+          bodyColor: textColor,
+          borderColor: gridColor, borderWidth: 1,
+        }
+      },
+      scales: {
+        x: {
+          ticks: {
+            color: textColor, font: { size: 10 },
+            maxTicksLimit: 7,
+            maxRotation: 30,
+          },
+          grid: { color: gridColor }
+        },
+        y: {
+          ticks: { color: textColor, font: { size: 11 }, callback: v => v + ' kg' },
+          grid: { color: gridColor }
+        }
+      }
+    }
+  });
+}
+
+// ═══════════════════════════════════
+// 履歴描画
+// ═══════════════════════════════════
+function renderHistory() {
+  const list = document.getElementById('historyList');
+  if (records.length === 0) {
+    list.innerHTML = '<div class="no-data" style="padding:30px">まだ記録がありません</div>';
+    return;
+  }
+  const sorted = [...records].reverse();
+  list.innerHTML = sorted.map((r, i) => {
+    const prev = sorted[i + 1];
+    let diffHtml = '';
+    if (prev) {
+      const diff = r.weight - prev.weight;
+      const sign = diff > 0 ? '+' : '';
+      const cls  = diff > 0 ? 'diff-up' : diff < 0 ? 'diff-down' : '';
+      diffHtml = `<span class="history-diff ${cls}">${sign}${diff.toFixed(1)}</span>`;
+    }
+    return `
+      <div class="history-item">
+        <div>
+          <div class="history-date">${fmtDate(r.date)}</div>
+          ${diffHtml}
+        </div>
+        <div class="history-weight">${r.weight.toFixed(1)}<span> kg</span></div>
+        <button class="delete-btn" onclick="deleteRecord('${r.date}')" aria-label="削除">×</button>
+      </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════
+// ユーティリティ
+// ═══════════════════════════════════
+function fmtDate(str) {
+  return str.replace(/-/g, '/'); // yyyy/mm/dd
+}
+
+function setStatus(type, msg) {
+  const bar = document.getElementById('statusBar');
+  bar.style.display = 'flex';
+  bar.className = `status-bar ${type}`;
+  document.getElementById('statusMsg').textContent = msg;
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function showPage(name, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  if (btn) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  if (name === 'history') renderHistory();
+}
+
+document.getElementById('weightInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') saveRecord();
+});
+</script>
+</body>
+</html>
